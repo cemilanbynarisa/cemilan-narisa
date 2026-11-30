@@ -79,6 +79,7 @@ const CH=['WhatsApp','Instagram','Facebook','TikTok','Langsung','Lainnya'];
 let S={cakes:[{id:'c1',name:'Nastar'},{id:'c2',name:'Kastengel'},{id:'c3',name:'Putri Salju'}],
  sizes:[{id:'s1',name:'Toples Kecil'},{id:'s2',name:'Toples Sedang'},{id:'s3',name:'Toples Besar'}],
  prices:{},pos:['PO 1'],orders:[],expenses:[]};
+let F={buyer:'',ch:'WhatsApp',po:'',note:''};
 let tab='dash',fPO='all',draft=[{cake:'',size:'',qty:1}],modal=null,loaded=false,db=null,tmr=null;
 const price=(c,s)=>S.prices[c+'_'+s]||0;
 function save(){try{localStorage.setItem('rekapPO',JSON.stringify(S))}catch(e){toast('Penyimpanan browser penuh/dimatikan')}}
@@ -169,14 +170,14 @@ function dashOld(){
 function ord(){
  const rows=draft.map((d,i)=>`<div class="row" style="margin-top:6px"><select onchange="draft[${i}].cake=this.value">${S.cakes.map(c=>`<option value="${c.id}" ${c.id===d.cake?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
  <select onchange="draft[${i}].size=this.value">${S.sizes.map(c=>`<option value="${c.id}" ${c.id===d.size?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
- <input class="s" type="number" min="1" value="${d.qty}" onchange="draft[${i}].qty=Math.max(1,+this.value||1)"><button class="x b" onclick="draft.splice(${i},1);if(!draft.length)addRow();render()">✕</button></div>`).join('');
+ <input class="s" type="number" min="1" value="${d.qty}" oninput="draft[${i}].qty=Math.max(1,+this.value||1)"><button class="x b" onclick="draft.splice(${i},1);if(!draft.length)addRow();render()">✕</button></div>`).join('');
  const list=[...inPO(S.orders)].reverse().map(o=>`<div class="it"><div><b>${esc(o.buyer)}</b> <span class="tag">${esc(o.channel)}</span><span class="tag">${esc(o.po)}</span>
  ${o.items.map(i=>`<small>${i.qty}× ${esc(i.cake)} – ${esc(i.size)}</small>`).join('')}${o.note?`<small>📝 ${esc(o.note)}</small>`:''}</div>
  <div style="text-align:right"><b>${rp(oTotal(o))}</b><br><button class="x" onclick="delO('${o.id}')">Hapus</button></div></div>`).join('');
- return `<h1>🧁 Pesanan Baru</h1><div class="card"><label>Nama pembeli</label><input id="buyer" placeholder="mis. Bu Rina">
- <div class="row"><div><label>Asal pesanan</label><select id="ch">${CH.map(c=>`<option>${c}</option>`).join('')}</select></div><div><label>Pre Order</label><select id="po">${poOpts(S.pos[S.pos.length-1])}</select></div></div>
+ return `<h1>🧁 Pesanan Baru</h1><div class="card"><label>Nama pembeli</label><input id="buyer" placeholder="mis. Bu Rina" value="${esc(F.buyer)}" oninput="F.buyer=this.value">
+ <div class="row"><div><label>Asal pesanan</label><select id="ch" onchange="F.ch=this.value">${CH.map(c=>`<option ${c===F.ch?'selected':''}>${c}</option>`).join('')}</select></div><div><label>Pre Order</label><select id="po" onchange="F.po=this.value">${poOpts(F.po||S.pos[S.pos.length-1])}</select></div></div>
  <label>Pesanan (kue – ukuran toples – jumlah)</label>${rows}<button class="g" style="margin-top:8px" onclick="addRow();render()">+ Tambah kue</button>
- <label>Catatan</label><textarea id="note" rows="2" placeholder="mis. kirim Sabtu, tanpa kismis"></textarea>
+ <label>Catatan</label><textarea id="note" rows="2" placeholder="mis. kirim Sabtu, tanpa kismis" oninput="F.note=this.value">${esc(F.note)}</textarea>
  <button style="width:100%;margin-top:12px" onclick="submitO()">Simpan Pesanan</button></div>
  <div class="card"><h2>Daftar pesanan ${fPO==='all'?'':'('+esc(fPO)+')'}</h2><select onchange="fPO=this.value;render()" style="margin-bottom:6px">${poOpts(fPO,1)}</select>${list||em('Belum ada pesanan')}</div>`;
 }
@@ -190,7 +191,7 @@ function submitO(){
  const items=draft.map(d=>{const c=S.cakes.find(x=>x.id===d.cake),s=S.sizes.find(x=>x.id===d.size);return c&&s?{cake:c.name,size:s.name,qty:d.qty,price:price(c.id,s.id)}:null}).filter(Boolean);
  if(!items.length){toast('Tambahkan kue di Pengaturan dulu');return}
  const o={id:uid(),date:today(),buyer,channel:$('#ch').value,po:$('#po').value,items,note:$('#note').value.trim()};
- S.orders.push(o);save();draft=[{cake:S.cakes[0].id,size:S.sizes[0].id,qty:1}];
+ S.orders.push(o);save();F={buyer:'',ch:CH[0],po:'',note:''};draft=[{cake:S.cakes[0].id,size:S.sizes[0].id,qty:1}];
  modal=`<div class="md"><div class="card"><div style="text-align:center">${SV.heart(48)}<h2>Pesanan tersimpan!</h2></div><b>${esc(o.buyer)}</b> <span class="tag">${esc(o.channel)}</span><span class="tag">${esc(o.po)}</span>
  ${o.items.map(i=>`<div class="it"><span>${i.qty}× ${esc(i.cake)}<small>${esc(i.size)}</small></span><span>${rp(i.qty*i.price)}</span></div>`).join('')}
  ${o.note?`<small>📝 ${esc(o.note)}</small>`:''}<p><b>Total: ${rp(oTotal(o))}</b></p><button style="width:100%" onclick="modal=null;render()">OK</button></div></div>`;
@@ -217,7 +218,7 @@ function set(){
  <div class="row"><input id="nc" placeholder="Nama kue baru"><button class="b" onclick="addN('cakes','nc')">Tambah</button></div></div>
  <div class="card"><h2>Ukuran toples</h2>${S.sizes.map((c,i)=>`<div class="row" style="margin-bottom:6px"><span>${esc(c.name)}</span><button class="x b" onclick="del('sizes',${i})">Hapus</button></div>`).join('')}
  <div class="row"><input id="ns" placeholder="mis. Toples 500 gr"><button class="b" onclick="addN('sizes','ns')">Tambah</button></div></div>
- <div class="card"><h2>Harga (Rp)</h2>${S.cakes.map(c=>`<h3>${esc(c.name)}</h3>${S.sizes.map(s=>`<div class="row" style="margin-bottom:6px"><span>${esc(s.name)}</span><div class="rpw"><i>Rp</i><input type="text" inputmode="numeric" value="${price(c.id,s.id)?fm(price(c.id,s.id)):''}" placeholder="0" oninput="mi(this)" onchange="S.prices['${c.id}_${s.id}']=num(this.value);save()"></div></div>`).join('')}`).join('')||'<small>Tambah kue & ukuran dulu.</small>'}
+ <div class="card"><h2>Harga (Rp)</h2>${S.cakes.map(c=>`<h3>${esc(c.name)}</h3>${S.sizes.map(s=>`<div class="row" style="margin-bottom:6px"><span>${esc(s.name)}</span><div class="rpw"><i>Rp</i><input type="text" inputmode="numeric" value="${price(c.id,s.id)?fm(price(c.id,s.id)):''}" placeholder="0" oninput="mi(this);S.prices['${c.id}_${s.id}']=num(this.value);save()"></div></div>`).join('')}`).join('')||'<small>Tambah kue & ukuran dulu.</small>'}
  <small style="color:var(--mu)">Harga disimpan saat pesanan dibuat, jadi mengubah harga tidak mengubah pesanan lama.</small></div>`;
 }
 function addN(k,id){const v=$('#'+id).value.trim();if(!v)return;S[k].push({id:uid(),name:v});fixDraft();save();render()}
