@@ -84,7 +84,9 @@ let tab='dash',fPO='all',draft=[{cake:'',size:'',qty:1}],modal=null,loaded=false
 const price=(c,s)=>S.prices[c+'_'+s]||0;
 function save(){try{localStorage.setItem('rekapPO',JSON.stringify(S))}catch(e){toast('Penyimpanan browser penuh/dimatikan')}}
 function adopt(o){if(o&&o.cakes){S=Object.assign(S,o)}draft=[{cake:S.cakes[0]?.id||'',size:S.sizes[0]?.id||'',qty:1}];}
+let PERSIST=null;
 function init(){
+ try{if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().then(v=>{PERSIST=v;if(tab==='dash'||tab==='set')render()}).catch(()=>{})}}catch(e){}
  try{const l=localStorage.getItem('rekapPO');if(l)adopt(JSON.parse(l))}catch(e){}
  adopt(null);render();
 }
@@ -121,23 +123,27 @@ function dash(){
  const grad=srt(ch).map(([k,v],i)=>{const a=acc/tc*100;acc+=v;return PAL[i%6]+' '+a+'% '+acc/tc*100+'%'}).join(',');
  const eb={};ex.forEach(e=>eb[e.desc]=(eb[e.desc]||0)+e.amt);
  const pos=[...new Set([...S.pos,...S.orders.map(o=>o.po),...S.expenses.map(o=>o.po)])];
- const prow=pos.map(p=>{const g=S.orders.filter(o=>o.po===p).reduce((a,o)=>a+oTotal(o),0),c=S.expenses.filter(e=>e.po===p).reduce((a,e)=>a+e.amt,0);return `<tr><td>${esc(p)}</td><td>${rp(g)}</td><td>${rp(c)}</td><td class="${g-c>=0?'ok':'bad'}"><b>${rp(g-c)}</b></td></tr>`}).join('');
+ const prow=pos.map(p=>{const j=S.orders.filter(o=>o.po===p).reduce((a,o)=>a+o.items.reduce((b,i)=>b+i.qty,0),0),g=S.orders.filter(o=>o.po===p).reduce((a,o)=>a+oTotal(o),0),c=S.expenses.filter(e=>e.po===p).reduce((a,e)=>a+e.amt,0);return `<tr><td>${esc(p)}</td><td>${j}</td><td>${rp(g)}</td><td>${rp(c)}</td><td class="${g-c>=0?'ok':'bad'}"><b>${rp(g-c)}</b></td></tr>`}).join('');
  const empty=em('Belum ada pesanan, yuk mulai PO!');
+ const mx={};S.orders.forEach(o=>o.items.forEach(i=>{const r=mx[i.cake]=mx[i.cake]||{};r[o.po]=(r[o.po]||0)+i.qty}));
+ const mk=Object.keys(mx).sort(),pc=pos.filter(p=>S.orders.some(o=>o.po===p));
+ const mxCard=`<div class="card"><h2>🧁 Toples per kue × PO <small style="font-weight:600;color:var(--mu)">(semua PO)</small></h2>${mk.length?`<div class="sc"><table><tr><th>Kue</th>${pc.map(p=>`<th>${esc(p)}</th>`).join('')}<th>Total</th></tr>${mk.map(k=>`<tr><td>${esc(k)}</td>${pc.map(p=>`<td>${mx[k][p]||'-'}</td>`).join('')}<td><b>${pc.reduce((a,p)=>a+(mx[k][p]||0),0)}</b></td></tr>`).join('')}<tr><td><b>Total</b></td>${pc.map(p=>`<td><b>${mk.reduce((a,k)=>a+(mx[k][p]||0),0)}</b></td>`).join('')}<td><b>${mk.reduce((a,k)=>a+pc.reduce((b,p)=>b+(mx[k][p]||0),0),0)}</b></td></tr></table></div>`:empty}</div>`;
  return `<h1>📊 Dashboard</h1><div class="card"><label style="margin-top:0">Pilih Pre Order</label><select onchange="fPO=this.value;render()">${poOpts(fPO,1)}</select></div>
  <div class="grid"><div class="k hero"><span>✨ Omzet bersih</span><b class="${net>=0?'ok':'bad'}">${rp(net)}</b><small>Kotor ${rp(gross)} − Belanja ${rp(cost)}</small><span class="mg">Margin ${mg}%</span><i class="dd">${SV.jar(44)}</i></div>
  <div class="k"><span>💰 Omzet kotor</span><b>${rp(gross)}</b></div><div class="k"><span>🛍️ Belanja</span><b class="bad">${rp(cost)}</b></div>
  <div class="k"><span>🧾 Pesanan</span><b>${os.length}</b></div><div class="k"><span>🫙 Total toples</span><b>${jars}</b></div></div>
  <div class="card" style="margin-top:12px"><h2>🍪 Kue terlaris</h2>${os.length?bars(srt(cake),v=>v+' toples',1):empty}</div>
+ ${mxCard}
  <div class="card"><h2>🫙 Ukuran toples</h2>${os.length?bars(srt(size),v=>v+' toples'):empty}</div>
  <div class="card"><h2>💌 Asal pesanan</h2>${os.length?`<div class="dn"><div class="donut" style="background:conic-gradient(${grad})"></div><div class="lg">${srt(ch).map(([k,v],i)=>`<div class="pal${i%6}"><i></i>${esc(k)}<b>${v}</b></div>`).join('')}</div></div>`:empty}</div>
  <div class="card"><h2>👑 Pembeli teratas</h2>${os.length?bars(srt(buy).slice(0,5),rp,1):empty}</div>
  <div class="card"><h2>📋 Rekap kue × ukuran</h2>${os.length?`<div class="sc"><table><tr><th>Kue</th><th>Ukuran</th><th>Jml</th></tr>${Object.entries(cs).sort().map(([k,v])=>{const[a,b]=k.split('|');return `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td><b>${v}</b></td></tr>`}).join('')}</table></div>`:empty}</div>
  <div class="card"><h2>🛒 Rekap belanja</h2>${Object.keys(eb).length?bars(srt(eb),rp)+`<p style="margin:6px 0 0"><b>Total ${rp(cost)}</b></p>`:em('Belum ada belanjaan')}</div>
- <div class="card"><h2>🎀 Perbandingan tiap PO</h2><div class="sc"><table><tr><th>PO</th><th>Kotor</th><th>Belanja</th><th>Bersih</th></tr>${prow}</table></div></div>
+ <div class="card"><h2>🎀 Perbandingan tiap PO</h2><div class="sc"><table><tr><th>PO</th><th>Toples</th><th>Kotor</th><th>Belanja</th><th>Bersih</th></tr>${prow}</table></div></div>
  ${bk()}`;
 }
 function bk(){const t=S.lastBackup?new Date(S.lastBackup).toLocaleString('id-ID'):'belum pernah';
- return `<div class="card"><h2>💾 Cadangan & bagikan</h2><small style="color:var(--mu)">Data tersimpan otomatis di browser perangkat ini (tidak otomatis pindah ke perangkat lain). Backup terakhir: ${t}</small>
+ return `<div class="card"><h2>💾 Cadangan & bagikan</h2><small style="color:var(--mu)">Data tersimpan otomatis di browser perangkat ini (tidak otomatis pindah ke perangkat lain). Backup terakhir: ${t}<br>Penyimpanan permanen: ${PERSIST===true?'aktif ✅':'belum aktif (tetap rutin backup)'}</small>
  <div class="bk" style="margin-top:10px"><button onclick="xl()">📗 Bagikan Excel</button><button class="g" onclick="bj()">💾 Backup data</button><label class="btn">📥 Pulihkan<input type="file" accept=".json,.txt" hidden onchange="rs(this)"></label></div></div>`}
 function dl(name,data){try{const b=new Blob([data],{type:name.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/json'});const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);S.lastBackup=new Date().toISOString();save();render();toast('File berhasil diunduh')}catch(e){toast('Gagal mengunduh: '+e.message)}}
 function loadX(){return new Promise((ok,no)=>{if(window.XLSX)return ok();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.crossOrigin='anonymous';sc.onload=ok;sc.onerror=()=>no(new Error('Library Excel gagal dimuat, cek koneksi internet'));document.head.appendChild(sc)})}
