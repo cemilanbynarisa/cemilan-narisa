@@ -68,7 +68,7 @@ nav button{box-shadow:none;border-radius:18px;font-size:11px;font-weight:700}nav
 </style></head><body>
 <main id="app"></main>
 <nav id="nav"></nav>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -140,8 +140,9 @@ function bk(){const t=S.lastBackup?new Date(S.lastBackup).toLocaleString('id-ID'
  return `<div class="card"><h2>💾 Cadangan & bagikan</h2><small style="color:var(--mu)">Data tersimpan otomatis di browser perangkat ini (tidak otomatis pindah ke perangkat lain). Backup terakhir: ${t}</small>
  <div class="bk" style="margin-top:10px"><button onclick="xl()">📗 Bagikan Excel</button><button class="g" onclick="bj()">💾 Backup data</button><label class="btn">📥 Pulihkan<input type="file" accept=".json,.txt" hidden onchange="rs(this)"></label></div></div>`}
 function dl(name,data){try{const b=new Blob([data],{type:name.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'application/json'});const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);S.lastBackup=new Date().toISOString();save();render();toast('File berhasil diunduh')}catch(e){toast('Gagal mengunduh: '+e.message)}}
-function xl(){
- if(!window.XLSX){toast('Library Excel belum termuat, coba lagi');return}
+function loadX(){return new Promise((ok,no)=>{if(window.XLSX)return ok();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.crossOrigin='anonymous';sc.onload=ok;sc.onerror=()=>no(new Error('Library Excel gagal dimuat, cek koneksi internet'));document.head.appendChild(sc)})}
+async function xl(){
+ try{await loadX()}catch(e){toast(e.message);return}
  const W=XLSX.utils,wb=W.book_new(),O=[];
  S.orders.forEach(o=>o.items.forEach(i=>O.push({Tanggal:o.date,Pembeli:o.buyer,'Asal Pesanan':o.channel,PO:o.po,Kue:i.cake,Ukuran:i.size,Jumlah:i.qty,Harga:i.price,Subtotal:i.qty*i.price,Catatan:o.note||''})));
  const pos=[...new Set([...S.pos,...S.orders.map(o=>o.po),...S.expenses.map(o=>o.po)])];
@@ -184,7 +185,7 @@ function ord(){
 let askFn=null;
 function ask(t,f){askFn=f;modal=`<div class="md"><div class="card"><h2>${esc(t)}</h2><div class="row"><button class="g" onclick="modal=null;render()">Batal</button><button onclick="const f=askFn;modal=null;render();f()">Ya</button></div></div></div>`;render()}
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.className='on';clearTimeout(t._t);t._t=setTimeout(()=>t.className='',2800)}
-window.onerror=(m)=>toast('Terjadi kesalahan: '+m);
+window.onerror=(m,src,l)=>{if(/^Script error/i.test(String(m)))return;toast('Kesalahan: '+m+' (baris '+l+')')};
 function addRow(){draft.push({cake:S.cakes[0]?.id||'',size:S.sizes[0]?.id||'',qty:1})}
 function submitO(){
  const buyer=$('#buyer').value.trim();if(!buyer){toast('Isi nama pembeli dulu');$('#buyer').focus();return}
