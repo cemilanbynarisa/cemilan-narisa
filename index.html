@@ -80,6 +80,7 @@ let S={cakes:[{id:'c1',name:'Nastar'},{id:'c2',name:'Kastengel'},{id:'c3',name:'
  sizes:[{id:'s1',name:'Toples Kecil'},{id:'s2',name:'Toples Sedang'},{id:'s3',name:'Toples Besar'}],
  prices:{},pos:['PO 1'],orders:[],expenses:[]};
 let F={buyer:'',ch:'WhatsApp',po:'',note:''};
+let pf='all';
 let tab='dash',fPO='all',draft=[{cake:'',size:'',qty:1}],modal=null,loaded=false,db=null,tmr=null;
 const price=(c,s)=>S.prices[c+'_'+s]||0;
 function save(){try{localStorage.setItem('rekapPO',JSON.stringify(S))}catch(e){toast('Penyimpanan browser penuh/dimatikan')}}
@@ -131,7 +132,7 @@ function dash(){
  return `<h1>📊 Dashboard</h1><div class="card"><label style="margin-top:0">Pilih Pre Order</label><select onchange="fPO=this.value;render()">${poOpts(fPO,1)}</select></div>
  <div class="grid"><div class="k hero"><span>✨ Omzet bersih</span><b class="${net>=0?'ok':'bad'}">${rp(net)}</b><small>Kotor ${rp(gross)} − Belanja ${rp(cost)}</small><span class="mg">Margin ${mg}%</span><i class="dd">${SV.jar(44)}</i></div>
  <div class="k"><span>💰 Omzet kotor</span><b>${rp(gross)}</b></div><div class="k"><span>🛍️ Belanja</span><b class="bad">${rp(cost)}</b></div>
- <div class="k"><span>🧾 Pesanan</span><b>${os.length}</b></div><div class="k"><span>🫙 Total toples</span><b>${jars}</b></div></div>
+ <div class="k"><span>🧾 Pesanan</span><b>${os.length}</b><small style="color:var(--mu)">${os.filter(o=>!o.picked).length} belum diambil</small></div><div class="k"><span>🫙 Total toples</span><b>${jars}</b></div></div>
  <div class="card" style="margin-top:12px"><h2>🍪 Kue terlaris</h2>${os.length?bars(srt(cake),v=>v+' toples',1):empty}</div>
  ${mxCard}
  <div class="card"><h2>🫙 Ukuran toples</h2>${os.length?bars(srt(size),v=>v+' toples'):empty}</div>
@@ -150,7 +151,7 @@ function loadX(){return new Promise((ok,no)=>{if(window.XLSX)return ok();const s
 async function xl(){
  try{await loadX()}catch(e){toast(e.message);return}
  const W=XLSX.utils,wb=W.book_new(),O=[];
- S.orders.forEach(o=>o.items.forEach(i=>O.push({Tanggal:o.date,Pembeli:o.buyer,'Asal Pesanan':o.channel,PO:o.po,Kue:i.cake,Ukuran:i.size,Jumlah:i.qty,Harga:i.price,Subtotal:i.qty*i.price,Catatan:o.note||''})));
+ S.orders.forEach(o=>o.items.forEach(i=>O.push({Tanggal:o.date,Pembeli:o.buyer,'Asal Pesanan':o.channel,PO:o.po,Kue:i.cake,Ukuran:i.size,Jumlah:i.qty,Harga:i.price,Subtotal:i.qty*i.price,Status:o.picked?'Sudah diambil':'Belum diambil','Tgl Diambil':o.pickedAt||'',Catatan:o.note||''})));
  const pos=[...new Set([...S.pos,...S.orders.map(o=>o.po),...S.expenses.map(o=>o.po)])];
  const R=pos.map(p=>{const os=S.orders.filter(o=>o.po===p),g=os.reduce((a,o)=>a+oTotal(o),0),c=S.expenses.filter(e=>e.po===p).reduce((a,e)=>a+e.amt,0);return {PO:p,Pesanan:os.length,Toples:os.reduce((a,o)=>a+o.items.reduce((b,i)=>b+i.qty,0),0),'Omzet Kotor':g,Pengeluaran:c,'Omzet Bersih':g-c}});
  const K={};O.forEach(r=>{const k=r.PO+'|'+r.Kue+'|'+r.Ukuran;K[k]=K[k]||{PO:r.PO,Kue:r.Kue,Ukuran:r.Ukuran,Jumlah:0,Omzet:0};K[k].Jumlah+=r.Jumlah;K[k].Omzet+=r.Subtotal});
@@ -178,15 +179,15 @@ function ord(){
  const rows=draft.map((d,i)=>`<div class="row" style="margin-top:6px"><select onchange="draft[${i}].cake=this.value">${S.cakes.map(c=>`<option value="${c.id}" ${c.id===d.cake?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
  <select onchange="draft[${i}].size=this.value">${S.sizes.map(c=>`<option value="${c.id}" ${c.id===d.size?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
  <input class="s" type="number" min="1" value="${d.qty}" oninput="draft[${i}].qty=Math.max(1,+this.value||1)"><button class="x b" onclick="draft.splice(${i},1);if(!draft.length)addRow();render()">✕</button></div>`).join('');
- const list=[...inPO(S.orders)].reverse().map(o=>`<div class="it"><div><b>${esc(o.buyer)}</b> <span class="tag">${esc(o.channel)}</span><span class="tag">${esc(o.po)}</span>
- ${o.items.map(i=>`<small>${i.qty}× ${esc(i.cake)} – ${esc(i.size)}</small>`).join('')}${o.note?`<small>📝 ${esc(o.note)}</small>`:''}</div>
+ const list=[...inPO(S.orders)].filter(o=>pf==='all'||(pf==='no')===!o.picked).reverse().map(o=>`<div class="it" style="${o.picked?'opacity:.65':''}"><div><b>${esc(o.buyer)}</b> <span class="tag">${esc(o.channel)}</span><span class="tag">${esc(o.po)}</span>
+ ${o.items.map(i=>`<small>${i.qty}× ${esc(i.cake)} – ${esc(i.size)}</small>`).join('')}${o.note?`<small>📝 ${esc(o.note)}</small>`:''}<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:14px;font-weight:700;color:${o.picked?'var(--ok)':'var(--ac)'}"><input type="checkbox" style="width:22px;height:22px;accent-color:var(--ac)" ${o.picked?'checked':''} onchange="pick('${o.id}',this.checked)">${o.picked?'✅ Sudah diambil':'📦 Belum diambil'}</label></div>
  <div style="text-align:right"><b>${rp(oTotal(o))}</b><br><button class="x" onclick="delO('${o.id}')">Hapus</button></div></div>`).join('');
  return `<h1>🧁 Pesanan Baru</h1><div class="card"><label>Nama pembeli</label><input id="buyer" placeholder="mis. Bu Rina" value="${esc(F.buyer)}" oninput="F.buyer=this.value">
  <div class="row"><div><label>Asal pesanan</label><select id="ch" onchange="F.ch=this.value">${CH.map(c=>`<option ${c===F.ch?'selected':''}>${c}</option>`).join('')}</select></div><div><label>Pre Order</label><select id="po" onchange="F.po=this.value">${poOpts(F.po||S.pos[S.pos.length-1])}</select></div></div>
  <label>Pesanan (kue – ukuran toples – jumlah)</label>${rows}<button class="g" style="margin-top:8px" onclick="addRow();render()">+ Tambah kue</button>
  <label>Catatan</label><textarea id="note" rows="2" placeholder="mis. kirim Sabtu, tanpa kismis" oninput="F.note=this.value">${esc(F.note)}</textarea>
  <button style="width:100%;margin-top:12px" onclick="submitO()">Simpan Pesanan</button></div>
- <div class="card"><h2>Daftar pesanan ${fPO==='all'?'':'('+esc(fPO)+')'}</h2><select onchange="fPO=this.value;render()" style="margin-bottom:6px">${poOpts(fPO,1)}</select>${list||em('Belum ada pesanan')}</div>`;
+ <div class="card"><h2>Daftar pesanan ${fPO==='all'?'':'('+esc(fPO)+')'}</h2><select onchange="fPO=this.value;render()" style="margin-bottom:6px">${poOpts(fPO,1)}</select><select onchange="pf=this.value;render()" style="margin-bottom:8px"><option value="all" ${pf==='all'?'selected':''}>Semua status</option><option value="no" ${pf==='no'?'selected':''}>📦 Belum diambil</option><option value="yes" ${pf==='yes'?'selected':''}>✅ Sudah diambil</option></select>${list||em('Belum ada pesanan')}</div>`;
 }
 let askFn=null;
 function ask(t,f){askFn=f;modal=`<div class="md"><div class="card"><h2>${esc(t)}</h2><div class="row"><button class="g" onclick="modal=null;render()">Batal</button><button onclick="const f=askFn;modal=null;render();f()">Ya</button></div></div></div>`;render()}
@@ -204,6 +205,7 @@ function submitO(){
  ${o.note?`<small>📝 ${esc(o.note)}</small>`:''}<p><b>Total: ${rp(oTotal(o))}</b></p><button style="width:100%" onclick="modal=null;render()">OK</button></div></div>`;
  render();
 }
+function pick(id,v){const o=S.orders.find(x=>x.id===id);if(!o)return;o.picked=v;o.pickedAt=v?today():'';save();render();toast(v?'Ditandai sudah diambil':'Ditandai belum diambil')}
 function delO(id){ask('Hapus pesanan ini?',()=>{S.orders=S.orders.filter(o=>o.id!==id);save();render();toast('Pesanan dihapus')})}
 function exp(){
  const ex=[...inPO(S.expenses)].reverse(),tot=ex.reduce((a,e)=>a+e.amt,0);
